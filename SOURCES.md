@@ -8,3 +8,7 @@
 
 - [PG-19](https://github.com/google-deepmind/pg19) supplies the transfer set. The six test file names and SHA-256 digests in pg19.py pin the exact data. This package contains no book text.
 - [Chan et al., EMNLP 2025](https://aclanthology.org/2025.emnlp-main.748/) study trie sharing in KV-cache beam search. Our evaluation likewise separates decoding speed from output agreement. The state representation and time boundary differ.
+- [OneLA](https://arxiv.org/abs/2609.12399) covers shared histories and projection replay for short, wide decoding. The short-log code here replays matrix updates directly.
+- [TokenSpeed](https://lightseek.org/tokenspeed/design/tree-speculation) describes parent-based reconstruction of convolution windows during speculative verification.
+- [TensorRT-LLM](https://nvidia.github.io/TensorRT-LLM/0.20.0rc1/advanced/gpt-attention.html) documents cache indirection for beam search.
+- [Bundling](https://zibada.guru/gcj/ks2020a/problems/) is a precedent for bottom-up common-prefix grouping.

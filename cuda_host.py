@@ -51,12 +51,12 @@ class Driver:
             msg=ct.c_char_p()
             self.api.cuGetErrorString(rc,ct.byref(msg))
             raise RuntimeError(f'CUDA Driver error {rc} {msg.value}')
-    def prepare(self,name,tensors,n,heads,stream):
+    def prepare(self,name,tensors,n,heads,stream,threads=128):
         f=ct.c_void_p()
         self.check(self.api.cuModuleGetFunction(ct.byref(f),self.mod,name.encode()))
         ptrs=[ct.c_void_p(t.data_ptr()) for t in tensors]
         args=(ct.c_void_p*len(ptrs))(*(ct.addressof(p) for p in ptrs))
         def launch():
             _=ptrs,tensors
-            self.check(self.api.cuLaunchKernel(f,n,heads,1,128,1,1,0,ct.c_void_p(stream),args,None))
+            self.check(self.api.cuLaunchKernel(f,n,heads,1,threads,1,1,0,ct.c_void_p(stream),args,None))
         return launch

@@ -1,67 +1,92 @@
-# Experiment design
+# Reproducing the beam-state experiments
 
-This repository implements a fixed-width beam-search experiment on the text stack of Qwen3.5-0.8B. The branch state under test is the recurrent FP32 matrix in each of 18 Gated DeltaNet layers. Convolution history and six full-attention layers follow the same eager gather rule for every method. All paths include the BF16 projections, attention, feed-forward network, vocabulary scores and top-beam selection.
+## Evidence map
 
-## Questions and controls
+Run **python verify.py** from the snapshot root for a CPU-only check. It reads the traces, validates run order and completeness, enumerates small instances and regenerates all derived CSVs in a temporary directory. Use Python without optimization so that assertions are active. Python 3.12.4 was used to check the release. The GPU environment is listed below.
 
-1. What does a full 24-step beam decode cost? The decode suite runs ring, f44, p40 and p43 in autonomous mode, plus a duplicate f44. Timing starts before the first graph and ends after the last graph, with no intermediate synchronization. Initial expansion is excluded. As in the other suites, p-method logical counts in JSON and checks.csv refer to steps 9–24 only.
-2. How much time is spent in a complete decode step when the recurrent backend changes? The kernels suite evaluates a direct CUDA implementation, two vLLM Triton kernels, a local half-fold implementation, and the joint algorithm. Each route uses its own recurrent state. The direct implementation records beam parents, input tokens and incoming path scores. Every timed step copies these three small reference vectors for **each** method and still executes model scoring and beam selection. This fixes the branching work when FP32 reduction order changes the selected paths. It measures a full-model fixed-path replay. It does not measure a vLLM server, request queues or service throughput.
-3. Which operations matter under independent beam selection? The factorial suite crosses three ways to read the matrix with two checkpoint choices. Each method selects its own next beam. Within this suite all variants use the same CUDA kernel, physical buffers, ring rotation, inputs and update precision. Each uses an identical state payload at a given width. The planning code depends on the switch values.
+| Paper item | Published values under results/paper | Underlying records under results |
+| --- | --- | --- |
+| Table 1 | [rolling.csv](results/paper/rolling.csv) | final_32.csv and final_32.jsonl |
+| Figure 2 | [paired_prompts.csv](results/paper/paired_prompts.csv) | final_32.csv |
+| Table 2 | [operations.csv](results/paper/operations.csv) | final_32.jsonl and factorial_32.jsonl for the steady-window check |
+| Table 3 | [layers.csv](results/paper/layers.csv) | micro_64, micro_128 and micro_256 |
+| Figure 3 | [hierarchy.csv](results/paper/hierarchy.csv) | short_128.jsonl and micro_128.csv |
+| Table 4 | [transfer.csv](results/paper/transfer.csv) | fresh_128.csv and fresh_128.jsonl |
+| Table 5 | [screen.csv](results/paper/screen.csv) | short_64, short_128 and short_256 |
+| Table 6 | [legacy.csv](results/paper/legacy.csv) | earlier decode_8, decode_16, decode_32 and pg19 |
+| Convolution control | [roll_only.csv](results/paper/roll_only.csv) | roll_32.csv and roll_32.jsonl |
 
-| ID | Meaning |
-|---|---|
-| ring | Direct FP32 matrix update. Layers share one rotating scratch layer. |
-| vFull | vLLM packed GDN single-token update integrated into this decoder. |
-| vReplay | vLLM ReplaySSM GDN single-token update with FP32 buffers of length 8. |
-| f44 | Local fixed half-fold, with 8 nominal transitions and a stride of 4. |
-| p40 | Independent reads and fixed half-fold. |
-| p45 | Independent reads and deepest shared checkpoint. |
-| p41 | Adjacent pairs within an old checkpoint and fixed half-fold. |
-| p44 | Adjacent pairs within an old checkpoint and deepest shared checkpoint. |
-| p42 | Deepest-common-prefix pairs and fixed half-fold. |
-| p43 | Deepest-common-prefix pairs and deepest shared checkpoint. |
-| repeat | A second timing of f44 for kernels and decode or p41 for factorial. |
+Figure 1 illustrates two branching examples. The last two columns of operations.csv refer to the earlier steady window of steps 9–24. The last column of hierarchy.csv is an additional full-model screen at two rows per warp. Figure 3 uses four rows per warp for the isolated state time. Experimental suffixes 32, 64, 128 and 256 denote beam widths.
 
-The StateCake paper describes shared half-folding, backward query propagation, versioned storage, reference counts and plan selection. f44 isolates its half-fold choice in a local forward-replay implementation. The original StateCake system is not measured. The nearest simple alternative for the **pairing decision** with the same checkpoint rule is p44. Comparing p43 only to p40 would conflate pairing, the choice of partners, and checkpoint placement.
+## Timing and inputs
 
-## Adapter boundary
+All complete-decoder runs use the text network of Qwen3.5-0.8B, with BF16 projections, FP32 recurrent state, 18 recurrent layers and six full-attention layers. One request is active at a time. An untimed prefill and initial expansion precede the measured steps. Each step advances the full beam. All paths score the vocabulary and choose their own beams with cumulative log probabilities. Early stopping and length penalties are disabled.
 
-The pinned vLLM functions consume packed QKV, gates and a private indexed state slot for each active decode row. They perform normalization and gating inside the kernel. Our CUDA path receives normalized Q and K, V, decay and mixing coefficients prepared in the timed graph. The external kernel bodies and launch configuration functions are taken from the exact upstream blobs in prepare_vllm.py. The import adapter supplies Triton, the standard exponential and logarithm operations and CUDA capability checks. No vLLM scheduler or public serving API runs in this experiment.
+The input index alternates WikiText-2 test and CMRC2018 validation. The preparation script pins revisions and checks digests. After deterministic filtering, the decoder takes the first 32 tokens of each selected passage. Rolling comparisons reuse indices 18–23. The screen and isolated measurements use 24–29. The independent six-step decoder comparison uses 30–35. The earlier 512-token PG-19 study is reported separately.
 
-Both external kernels use the same GPU adapter. One child retains the parent's slot and additional children copy the matrix to vacated slots. ReplaySSM copies the allocated ring of a duplicate when the committed history is nonempty. At most one writer uses any slot after that copy stage. The first indexed slot is 1, as required by the upstream implementation. Direct CUDA reads the parent and writes to a rotating output slot. These different costs are included, so their timings characterize the complete integrations. A large difference against vFull or vReplay cannot be assigned to the mathematical rules alone.
+A synchronized host clock covers consecutive CUDA Graph replays, including state planning, other model layers and beam selection. Model loading, graph construction, prefill, initial expansion and separate correctness passes are excluded. Isolated state trials use CUDA events over six steps and 18 recurrent layers, with recorded parent paths and synthetic control vectors. This isolates the state path from the rest of the network.
 
-## Recording and measurement
+The new studies contain 1,488 full-model timing rows and 1,764 isolated timing rows. Each prompt has four repetitions for the decoder and six for the isolated trials. A randomized ordering is followed by its reverse. Divide the window duration in milliseconds by the number of timed steps. Take the median per method and prompt, then the arithmetic mean over the six prompts. Report 1,000 divided by this mean for steps per second. For candidate A and comparator B, the gain is 100 × (mean time of B / mean time of A − 1). A win means a smaller per-prompt median. Compute comparisons inside one timing suite.
 
-We take the first 32 tokens of six prompts, alternating English WikiText and Chinese CMRC2018. The prompt pool uses source order, whitespace stripping and stable removal of duplicate text. The exact selection and upstream revision checks appear in prepare_data.py and hybrid.py. These prompts have been used in prior development. This is a paired engineering comparison on reused inputs, without a claim of out-of-domain generalization.
+## Reading the controls
 
-Each prompt has 24 explicit decode steps after prefill and initial expansion. Fixed length is used even if the model emits EOS. In the kernels and factorial suites, steps 1–4 are the short window. Steps 5–8 fill the log. Steps 9–24 are the main window. Host wall-clock time brackets synchronized CUDA graph replay, excluding graph capture, prefill, model loading and additional correctness checks. We take the median of four interleaved repetitions for each prompt and then average six prompt medians. Adjacent orders reverse. Throughput gain is 100 times the ratio of the two average times minus 100. A step advances the entire beam, so comparing different beam widths via the step count alone is inappropriate.
+- **ring** directly updates a matrix from its parent. **f44** runs the dedicated forward half-fold path. **p40** turns off both policies in the joint kernel. **p43** uses both. The same-kernel comparison holds convolution and attention handling constant.
+- **old** gathers convolution history eagerly. **copy** fuses the convolution and a three-row shift. **detach** uses a separate index. **linked** and **indexed** share an existing ancestry index. **sibling** and **reuse** also share reads inside execution groups. The four-slot history adds 13.5 MiB at width 32 relative to three slots.
+- The optional **kv** suffix recovers the generated suffix using spare positions in a fixed dense allocation. Let P be the prompt length, T the timed steps and C the capacity. The path requires finite values, a causal mask and C ≥ P + 2T − 1. Here P = 32, T = 24, C = 96. A separate T × B array stores int32 indices. The method assumes a single request and a known horizon.
+- **rank0** replays independently from a shared prefill matrix. **rank1/2/3** group adjacent ranks in twos, fours or eights. **tree1/2/3** use ancestry at the same sizes. The numeric row option and r-suffix denote value rows per warp. Short logs have at most eight steps and no refresh. The 512-reader test is a single-layer correctness check.
 
-The logs contain parent indices, numerical checks, input and output digests, and state payload in bytes. They contain no model weights. Candidate overlap compares sets of (parent, token) pairs at the same input step. Each entry corresponds to one selected candidate. Final logit error compares all scores after the last step. These metrics do not measure answer quality. Within the CUDA paths, the checks require equal candidate identities and exact final logits. The custom kernel tests also compare reconstructed matrices at every step. Candidate agreement for external kernels is reported separately.
+The correctness pass compares the ordered parent-token digest over all steps and the final logits digest within each local suite. The stored trace is the shared result after the check. Old logs store incoming parents and new logs store the selected outgoing parents. The verifier compares their 23 overlapping steps and final logits for each rolling prompt. A change of hardware or software may alter floating-point results. Keep independent reruns separate from the released records and investigate diverging digests before comparing work counts.
 
-The working-set counter covers the allocated matrix pool, history and index buffers for one method. Temporary activations, graph storage, code and model weights are outside this counter. Multiple graphs are captured in one process for rotation. It is not a peak GPU-memory measurement.
+## GPU reproduction
 
-## References
+Run the commands below in a **separate copy** of the full snapshot. The scripts use fixed names and overwrite their output CSV and JSONL files there. Run one GPU process at a time. Retain the earlier declaration and trace files for the archive check.
 
-- [Gated Delta Networks](https://arxiv.org/abs/2412.06464)
-- [DeltaLog](https://arxiv.org/abs/2608.15533)
-- [ReplaySSM](https://arxiv.org/abs/2610.13778)
-- [OneLA](https://arxiv.org/abs/2609.12399)
-- [StateCake, section 3.3](https://arxiv.org/pdf/2612.14411#page=6)
-- [Bundling, a prior formulation of grouped longest common prefixes](https://zibada.guru/gcj/ks2020a/problems/)
-- [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B)
-- [vLLM source tree](https://github.com/vllm-project/vllm/tree/main/vllm/third_party/flash_linear_attention/ops)
+The measured platform used Ubuntu on WSL, Python 3.10.19, PyTorch 2.9.1+cu128, Triton 3.5.1, NumPy 2.2.6 and tokenizers 0.22.1. Use an NVIDIA driver supporting the CUDA 12.8 runtime, a C compiler for Triton, and NVRTC. Local kernels target compute capability 8.9 by default. Install into an isolated environment. PyArrow and the Hugging Face CLI are only needed for input preparation.
 
-## Independent 512-token transfer test
+~~~sh
+python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu128
+python -m pip install triton==3.5.1 numpy==2.2.6 tokenizers==0.22.1 pyarrow huggingface_hub
+hf download Qwen/Qwen3.5-0.8B --revision dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68 --include "*.safetensors" "tokenizer.json" --local-dir weights
+python prepare_data.py
+~~~
 
-The width sweep uses six development prompts. The PG-19 run replaces them with six previously unused book openings at width 16, keeps the measurement procedure of the decode suite, and changes the attention cache allocation to 536 positions. Every method is timed with its own choices. The 512-token PG-19 inputs, Qwen3.5-0.8B and 16 branches follow the dense Qwen evaluation in [StateCake, sections 6.1 and 6.4](https://arxiv.org/pdf/2612.14411). The sources do not identify these six particular excerpts. GPU, runtime, reference implementation and timing interval are specific to this experiment. No speed relative to their reported results can be inferred.
+The expected single BF16 shard is 1,746,942,600 bytes with SHA-256 c2b1e5a17d9c1e27685d92ed9b382911ebb99955ecd89052d1721241adfbab6c. QWEN_DIR, TOKENIZER_DIR and INPUT_DATA may override weights/, the tokenizer directory and natural.json. Dataset files and upstream kernel blobs are checked against pinned identifiers before use. For the optional external integrations, prepare_vllm.py downloads the pinned upstream source and adapts its imports. Review external code before executing it.
 
-PG-19 IDs 0 through 5 correspond to file IDs 10146, 10321, 10356, 10762, 12204 and 15562 in that order. Each prompt uses the first 512 tokenizer IDs from the opening 10,000 Unicode characters. All books are downloaded from the official public test bucket. Baselines, interleaving, four repetitions, digest checks and the 24-step decode boundary match the primary sweep. The parent maps in results/pg19/decode_16.jsonl enable a second test of the replay identity. Each per-step count is a logical count for one recurrent layer.
+### Rolling and short-log studies
 
-A fresh process measures peak PyTorch bytes allocated on the first book for one method at a time. The model-only allocation is recorded before the prompt, prefill context and graph buffers are created. Each method prepares its own graphs, runs a warm-up, resets the peak counter, and repeats initialization plus a 24-step decode. All four have the same resident allocation before decoder construction. The report subtracts model-only bytes from the measured peak. It does not measure the device-wide peak or total CUDA reservation. This probe differs from the logical state payload in checks.csv.
+~~~sh
+python wide.py 32 64 128 256 512
+python taps.py
+python nested_check.py
+python experiment.py 128
+python experiment.py 64
+python experiment.py 256 --methods rank0,tree1,rank2,tree2
+python micro.py 128 64 256
+python compare.py roll 32 24 p43.old,p43.copy,p43.linked,p43.sibling,f44.detach,p40.linked,ring.detach --cool 5
+python compare.py fresh 128 6 rank0.old.2,tree1.old.4,tree1.copy.4,rank1.reuse.4,tree1.indexed.4,tree1.reuse.4 --cool 5 --first 30
+python compare.py final 32 24 p43.old,p43.linked,p43.linked.2.kv,p43.linked.4.kv,p40.linked.2.kv,f44.detach.2.kv,ring.detach.2.kv --cool 5
+python audit_wide.py
+python paper_tables.py
+~~~
 
-## Reading the four paper tables
+The isolated suite reads the short-study traces, so keep this order. The rolling commands use a five-second pause between prompts. The new paper tables also read historical experiments for the appendix. The released numbers are independently checkable with verify.py before any new runs. After remeasurement, use audit_wide.py and paper_tables.py to inspect the new trials. A different GPU can produce different timings.
 
-1. Continuous decode times come from times.csv for the decode suite (ms per step times 24) and pg19/summary.csv. Normalize each row by its own direct time. Each output-depth step extends a complete beam.
-2. Compare p43 with f44 and p40 on the same rows. In pg19/summary.csv, joint_gain_percent and joint_wins compare p43 to the method on the current row. The repeat row reuses f44.
-3. Use the factorial steady_ms rows in times.csv and per-layer counts in checks.csv. The ordering is p40, p45, p41, p44, p42 and p43. The identity script checks both cut rules for each of 576 trajectory steps plus 8,400 small random steps.
-4. Use the kernels steady_ms rows for the external comparison. The table reports elapsed time per full-model step on a common path. The actual external kernels, adapter, normalization and branching policies all contribute. This does not benchmark the full vLLM service.
+### Earlier studies
+
+The [earlier protocol](PROTOCOL-v02.md) gives the original controls and timing window. Use the original v0.2.0 snapshot when exact historical source is required. The following commands use an independent output folder.
+
+~~~sh
+python prepare_vllm.py
+python fork_check.py
+python pairs.py
+python benchmark.py kernels --widths 32,16,8 --output rerun
+python benchmark.py factorial --widths 32,16,8 --output rerun
+python benchmark.py decode --widths 32,16,8 --output rerun
+python summarize.py --root rerun
+python pg19.py --output rerun/pg19
+python pg19.py --memory --output rerun/pg19
+python summarize_pg19.py --root rerun/pg19
+python check_identity.py --root rerun
+~~~
+
+The two PG-19 invocations run in separate processes. The optional memory check concerns an earlier full decoder on a single book. It is separate from the analytical component sizes in the paper. The fixed-path integration includes the cost of adapting third-party kernels to branching histories. No complete vLLM or StateCake deployment is measured.

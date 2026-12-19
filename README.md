@@ -1,90 +1,59 @@
-# Shared checkpoints and prefix pairing for recurrent beam search
+# Shared Checkpoints and Hierarchical Replay for Recurrent Beam Search
 
-This research prototype implements two scheduling decisions for the Gated DeltaNet (GDN) layers of a fixed-width beam decoder. Keep one checkpoint for each existing half-window cohort, write it as far as the cohort shares a single history, then let two readers reuse the checkpoint and their common replay prefix. Matching stops at the write boundary on a refresh step. No model training or approximate state merging is involved.
+[Paper (PDF)](paper/paper.pdf) · [LaTeX](paper/paper.tex) · [Proofs](THEORY.md) · [Experiment protocol](PROTOCOL.md) · [Table data](results/paper/) · [Reproduction](#reproduce-the-results)
 
-The analysis concerns logical operations at a fixed checkpoint budget. A pair can share one load and some, but not necessarily all, of its replay. Packing partners by common history saves extra replay even when the number of loads stays unchanged. The measurements show what carries through to full-model step time.
+Two beams may diverge at the next token yet have exactly the same history up to that point. A recurrent decoder can exploit this twice. At a refresh, each cohort writes a single checkpoint after its last common update. Between refreshes, readers that still share updates replay them together. Both decisions use ancestry, preserving the beam selection rule.
 
-[Paper (PDF)](paper/paper.pdf) · [LaTeX](paper/paper.tex) · [Chinese reading version](paper/manuscript.zh.md) · [Word](paper/beam-state-sharing.zh.docx) · [Mathematical note](THEORY.zh.md) · [Protocol](PROTOCOL.md) · [Per-run data](results/) · [Lean lemmas](Frontier.lean)
+![Two decisions on a branching history](paper/two-decisions.svg)
 
-## Full-model beam decoding
+The paper derives the latest feasible checkpoint for fixed cohorts, an exact count for paired replay, the overlap between these savings, and a tight execution count for balanced groups of two, four or more readers. The code includes a GPU implementation and the measured branch traces. The released paper is in English.
 
-Qwen3.5-0.8B on one RTX 4070 Laptop GPU. Each measurement advances a single request for 24 steps after prefill and initial expansion. Each method selects its own beams. Time is in milliseconds. Positive percentage gains indicate more beam steps per second.
+## Full decoder at beam width 32
 
-| Input | Prefix | Width | Direct | Joint | Rate gain vs direct | vs dedicated half-fold | vs same kernel, both off |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| WikiText / CMRC | 32 | 8 | 261.22 | 246.33 | +6.05% | +2.41% | +2.57% |
-| WikiText / CMRC | 32 | 16 | 306.81 | 281.01 | +9.18% | +0.14% | +1.33% |
-| WikiText / CMRC | 32 | 32 | 396.24 | 332.82 | +19.05% | +3.92% | +2.12% |
-| PG-19 | 512 | 16 | 424.99 | 396.89 | +7.08% | +0.45% | +0.57% |
+Qwen3.5-0.8B, one RTX 4070 Laptop GPU, one request, 32 input tokens and 24 timed decoding steps. Each method scores the full vocabulary and chooses its own beams. The clock starts after prefill and initial expansion. Each prompt contributes its median of four repetitions. The table averages those times over six prompts. The last column measures the joint method's step-rate gain over the row.
 
-Direct writeback is a full-state reference. Gains over it include deferring state writes. The last column isolates the two policies within the joint kernel. The dedicated and joint log paths are close at width 16. On PG-19 a second timing of the dedicated path reverses the small difference. Peak PyTorch allocation above model weights on the first PG-19 prompt is 619.88 MiB for direct writeback and 661.88 MiB for all local log paths.
+| Execution path | ms per 24 steps ↓ | Beam steps/s ↑ | Joint gain |
+| --- | ---: | ---: | ---: |
+| Direct recurrent writeback | 402.98 | 59.56 | +23.93% |
+| Dedicated half-fold kernel | 333.35 | 72.00 | +2.51% |
+| Same kernel with both scheduling decisions off | 335.42 | 71.55 | +3.15% |
+| Previous implementation of the joint method, timed alongside | 343.18 | 69.93 | +5.54% |
+| **Joint method** | **325.17** | **73.81** | — |
 
-## Scheduling effects and integrations
+[All seven paths](results/paper/rolling.csv) · [Per-prompt times](results/paper/paired_prompts.csv) · [Individual trials](results/final_32.csv)
 
-Qwen3.5-0.8B, one RTX 4070 Laptop GPU, BF16 projections, FP32 recurrent state. Six development inputs, 32 input tokens, 24 fixed-length steps, four order-balanced repetitions per input. Reported values are percent changes in **beam steps per second**. Positive is faster. The first two columns include steps 1 through 24 with autonomous selection. The last three columns cover steps 9 through 24 with autonomous selection for the ablation and fixed branches for ReplaySSM.
+The **3.15%** comparison holds the surrounding implementation fixed. The full **23.93%** also includes deferred writeback. The previous implementation already uses both scheduling decisions. Its **5.54%** gap measures changes to convolution history and attention-cache handling. These percentages have different denominators. The joint method wins on five of six inputs against each of the two log-based controls and on all six against direct writeback.
 
-| Beam width | Whole vs direct | Whole vs half-fold | Steady vs both off | Steady vs adjacent + advanced | Fixed vs ReplaySSM integration |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 8 | +6.05% | +2.41% | +0.57% | +0.59% | +2.76% |
-| 16 | +9.18% | +0.14% | +3.41% | +0.43% | +6.48% |
-| 32 | +19.05% | +3.92% | +4.48% | +2.58% | +16.60% |
+Across the same 24 steps and six traces, the joint policy uses 2,524 logical checkpoint loads and 14,315 replayed updates per recurrent layer, compared with 4,608 and 25,344 with both decisions off. Both write 264 checkpoints. The logical counts in [Table 2](results/paper/operations.csv) differ from the shorter steady window reported in the earlier study. The local rolling log paths use about 690.27 MiB for recurrent matrices, logs and metadata at this width. Direct writeback uses about 608 MiB. These are component sizes, excluding other decoder buffers.
 
-The joint variant is p43. The dedicated half-fold control (f44) and the within-kernel control (p40) use the same logical rule in different kernels. The nearest control for the partner selection alone is p44, which also advances checkpoints. At width 32 the joint method reduces logical checkpoint reads from 3,072 to 1,756 and replayed updates from 19,968 to 10,863 per recurrent layer over the six measured steady windows, with 264 checkpoint writes in both cases. State buffers occupy 723,799,416 bytes in each local log-based variant at this width. These counters exclude model weights and activations. They do not measure physical memory traffic or peak device memory.
+## How large should a replay group be?
 
-All tested local CUDA variants agree on ordered beam choices and final logits. The vLLM kernel integrations produce small numerical differences, e.g. 4,562 of 4,608 selected pairs agree for each at width 32 on fixed inputs. The integration comparison includes branch copies, normalization, gates and implementation differences. It cannot isolate the proposed policy. The local half-fold control uses a schedule described in StateCake with forward replay. No complete StateCake or vLLM server was benchmarked. Small changes can be comparable to repeat timings. There is no claim of general acceleration across hardware, long sequences or answer quality.
+![Replay count and time by group size](paper/group-cost.svg)
 
-## Reproduce the tables without a GPU
+At width 128, groups of eight remove the most replay. Pairs give the lowest isolated state time among these group sizes. Across widths 64, 128 and 256, ancestry pairs improve [isolated recurrent-layer throughput](results/paper/layers.csv) by 6.40–7.21% over rank pairs at the same row setting. The [separate 128-beam decoder comparison](results/paper/transfer.csv) favors rank pairs, which take 172.90 ms for six steps versus 176.04 ms for ancestry pairs. The latter improve throughput by 9.61% over the independent, eager path. The balance changes with the workload and the implementation.
 
-Run commands from the repository root. Python 3.10 or newer suffices for the CPU scripts. The last check needs Lean 4.36.0 and Std.
+The half-fold control implements a local forward-replay rule motivated by section 3.3 of StateCake. No complete StateCake runtime was benchmarked. All new measurements use one model and one device. The equality checks concern ordered beam choices and final logits. See the [scope of the comparisons](PROTOCOL.md).
 
-~~~sh
-python summarize.py
-python counts.py
-python summarize_pg19.py
-python check_identity.py
-lean Frontier.lean
-~~~
+## Reproduce the results
 
-The summary checks for missing or reordered runs, matched paths, equality for local methods, state sizes and recomputed logical counts. It regenerates times.csv, effects.csv and checks.csv in results/. Raw CSV fields ending in _ms are durations of an entire window. The summary divides by the number of steps. The JSONL files store branch indices and checks, without source text or weights. The Lean file covers seven lemmas under the stated tree assumptions. The CPU check compares 16,800 small instances with exhaustive matching.
-
-## Reproduce on an NVIDIA GPU
-
-The measured platform used Ubuntu on WSL, Python 3.10.19, PyTorch 2.9.1+cu128, Triton 3.5.1, NumPy 2.2.6 and tokenizers 0.22.1. Use an NVIDIA driver supporting the CUDA 12.8 runtime, a C compiler for Triton, and NVRTC. Local kernels target compute capability 8.9 by default. Install into an isolated environment. PyArrow and the Hugging Face CLI are only needed for input preparation.
+Use a clean checkout and Python 3.10 or later. The CPU checks need only the standard library. The checksum command applies to the released snapshot.
 
 ~~~sh
-python -m pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu128
-python -m pip install triton==3.5.1 numpy==2.2.6 tokenizers==0.22.1 pyarrow huggingface_hub
-hf download Qwen/Qwen3.5-0.8B --revision dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68 --include "*.safetensors" "tokenizer.json" --local-dir weights
-python prepare_data.py
-python prepare_vllm.py
-python fork_check.py
-python pairs.py
+sha256sum -c SHA256SUMS
+python verify.py
 ~~~
 
-The expected single BF16 shard is 1,746,942,600 bytes with SHA-256 c2b1e5a17d9c1e27685d92ed9b382911ebb99955ecd89052d1721241adfbab6c. QWEN_DIR, TOKENIZER_DIR and INPUT_DATA may override weights/, the tokenizer directory and natural.json. Dataset files and upstream kernel blobs are checked against pinned identifiers before use. The adapter downloads source and rewrites imports only. Inspect it before running third-party code. The two local suites can run without the upstream kernels.
+The verifier checks the traces, compares the counts with small exhaustive searches and rebuilds 15 CSV files in temporary storage, including the nine files used for the tables and plots. It leaves the checkout unchanged. The optional command `lean Frontier.lean` checks seven supporting lemmas with Lean 4.36.0 and Std. The hierarchical extension has a written proof and an enumeration test. Build the paper with Tectonic from the paper directory. The editable SVGs and vector PDFs are included.
 
-Use a fresh output folder to preserve the published raw data. Run one GPU process at a time.
+For accelerator experiments, follow the [environment setup and commands](PROTOCOL.md#gpu-reproduction) in a separate working copy. The timing scripts write to the results directory. Weights, prompt texts and third-party runtime files are downloaded separately.
 
-~~~sh
-python benchmark.py kernels --widths 32,16,8 --output rerun
-python benchmark.py factorial --widths 32,16,8 --output rerun
-python benchmark.py decode --widths 32,16,8 --output rerun
-python summarize.py --root rerun
-python pg19.py --output rerun/pg19
-python pg19.py --memory --output rerun/pg19
-python summarize_pg19.py --root rerun/pg19
-python check_identity.py --root rerun
-~~~
+## Code and evidence
 
-The PG-19 commands retrieve six text files from the official public test bucket, verify their digests, and save them outside tracked results. The two PG-19 runs should be separate processes. Build the English paper in paper/ with Tectonic or XeLaTeX and the supplied vector PDFs. Editable SVG originals accompany both diagrams.
+- [pairs.cu](pairs.cu) implements two-reader planning and replay. [block.cu](block.cu) handles balanced groups across warps.
+- [hybrid.py](hybrid.py) implements the text decoder. [compare.py](compare.py) times the matched paths. [taps.py](taps.py) and [suffix.py](suffix.py) handle convolution history and attention suffixes.
+- [counts.py](counts.py), [nested_check.py](nested_check.py) and [audit_wide.py](audit_wide.py) check operation counts and recorded trials. [paper_tables.py](paper_tables.py) generates the paper data.
+- [Earlier protocol](PROTOCOL-v02.md) documents the historical width sweep, PG-19 and fixed-path comparisons in the appendix. They retain their own timing boundaries.
 
-## Map of the implementation
+## Attribution and licensing
 
-- pairs.cu and pairs.py implement the two scheduling choices, compact descriptors and paired update. See pair_plan and duo.
-- ring.py and fold.py build the direct and fixed half-fold controls. Their NVRTC templates use beam.cu, survive.cu, ring.cu, fold.cu and front.cu.
-- hybrid.py implements the full text network and beam selection. framework.py and branch.cu bind the upstream packed GDN and ReplaySSM kernels to branching histories.
-- benchmark.py captures the three experiments. counts.py reconstructs work from parent IDs. The paper tables are rounded from the unrounded summaries.
-
-## Scope and licensing
-
-Huanfei Zong (宗焕斐), 2026. The original source code and Lean lemmas are released under the [MIT License](LICENSE). The research note, protocol, README and measurements are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The manuscript is a separate draft with rights reserved. Upstream code, text and model weights remain subject to their original licenses. They are downloaded separately. See [third-party sources](SOURCES.md).
+Copyright 2026 Huanfei Zong. Original source code and Lean lemmas are available under the [MIT License](LICENSE). The README, mathematical notes, protocols and measurements are available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The paper, its source and figures are a separate draft with rights reserved. Third-party materials retain their own terms. See [sources](SOURCES.md).

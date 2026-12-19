@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238pt" height="139pt" viewBox="0 0 238 139">
+<text x="1" y="10" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="700" text-anchor="start">Group</text>
+<text x="39" y="10" fill="#224F87" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.5" font-weight="700" text-anchor="start">Updates per layer</text>
+<text x="146" y="10" fill="#AB4928" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.5" font-weight="700" text-anchor="start">State time (ms)</text>
+<line x1="1" y1="17" x2="236" y2="17" stroke="#C6CFD8" stroke-width="0.7" stroke-dasharray="none"/>
+<text x="13" y="34" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="9" font-weight="700" text-anchor="middle">1</text>
+<line x1="37" y1="31" x2="91" y2="31" stroke="#EAF0F7" stroke-width="8" stroke-dasharray="none"/>
+<line x1="37" y1="31" x2="91.0" y2="31" stroke="#224F87" stroke-width="8" stroke-dasharray="none"/>
+<text x="128" y="34" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">11,520</text>
+<line x1="145" y1="31" x2="195" y2="31" stroke="#F2E9E4" stroke-width="8" stroke-dasharray="none"/>
+<line x1="145" y1="31" x2="190.065" y2="31" stroke="#AB4928" stroke-width="8" stroke-dasharray="none"/>
+<text x="233" y="34" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">3.605</text>
+<text x="13" y="57" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="9" font-weight="700" text-anchor="middle">2</text>
+<line x1="37" y1="54" x2="91" y2="54" stroke="#EAF0F7" stroke-width="8" stroke-dasharray="none"/>
+<line x1="37" y1="54" x2="70.121875" y2="54" stroke="#224F87" stroke-width="8" stroke-dasharray="none"/>
+<text x="128" y="57" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">7,066</text>
+<line x1="145" y1="54" x2="195" y2="54" stroke="#F2E9E4" stroke-width="8" stroke-dasharray="none"/>
+<line x1="145" y1="54" x2="181.85375" y2="54" stroke="#AB4928" stroke-width="8" stroke-dasharray="none"/>
+<text x="233" y="57" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">2.948</text>
+<text x="13" y="80" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="9" font-weight="700" text-anchor="middle">4</text>
+<line x1="37" y1="77" x2="91" y2="77" stroke="#EAF0F7" stroke-width="8" stroke-dasharray="none"/>
+<line x1="37" y1="77" x2="62.3828125" y2="77" stroke="#224F87" stroke-width="8" stroke-dasharray="none"/>
+<text x="128" y="80" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">5,415</text>
+<line x1="145" y1="77" x2="195" y2="77" stroke="#F2E9E4" stroke-width="8" stroke-dasharray="none"/>
+<line x1="145" y1="77" x2="187.86" y2="77" stroke="#AB4928" stroke-width="8" stroke-dasharray="none"/>
+<text x="233" y="80" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">3.429</text>
+<text x="13" y="103" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="9" font-weight="700" text-anchor="middle">8</text>
+<line x1="37" y1="100" x2="91" y2="100" stroke="#EAF0F7" stroke-width="8" stroke-dasharray="none"/>
+<line x1="37" y1="100" x2="59.434375" y2="100" stroke="#224F87" stroke-width="8" stroke-dasharray="none"/>
+<text x="128" y="103" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">4,786</text>
+<line x1="145" y1="100" x2="195" y2="100" stroke="#F2E9E4" stroke-width="8" stroke-dasharray="none"/>
+<line x1="145" y1="100" x2="193.7975" y2="100" stroke="#AB4928" stroke-width="8" stroke-dasharray="none"/>
+<text x="233" y="103" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="400" text-anchor="end">3.904</text>
+<line x1="1" y1="114" x2="236" y2="114" stroke="#C6CFD8" stroke-width="0.6" stroke-dasharray="none"/>
+<text x="118" y="129" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.4" font-weight="400" text-anchor="middle">128 beams, 6 steps, 4 value rows per warp</text>
+</svg>

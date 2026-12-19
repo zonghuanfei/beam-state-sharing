@@ -23,7 +23,7 @@ class Duo(Ring):
         self.priming()
     def step(self,p,cn,y,t,layer):
         s=[];D=self.driver;d=self.desc[1-t%2]
-        if layer==0:s.append(prep(D,'pair'+self.kind[1:],[p,self.desc[t%2],d],1))
+        if layer==0 and getattr(getattr(self,"cv",None),"policy",None) not in ("linked","sibling"):s.append(prep(D,'pair'+self.kind[1:],[p,self.desc[t%2],d],1))
         s.append(prep(D,'duo',[self.states,self.logs[layer],d,self.layer[layer],*cn,y],2048//(4*self.R),self.B))
         return s
     def logical(self,t,layer):

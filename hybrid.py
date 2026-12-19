@@ -1,5 +1,5 @@
 """Local BF16 text decoder for Qwen3.5-0.8B. All 24 blocks, fixed-length
-beam search. No stopping/length penalty. Only the GDN state paths vary."""
+beam search. No stopping/length penalty. State, convolution history and KV paths are configurable."""
 from pathlib import Path
 import os,sys,json,gc
 sys.path.insert(0,str(Path(__file__).resolve().parent))
@@ -59,10 +59,10 @@ def rope(v,c,s):
     return torch.cat((a*c-b*s,b*c+a*s,v[...,64:]),dim=-1)
 
 class Decoder:
-    def __init__(self,net,B,R=2,rolling=False):
+    def __init__(self,net,B,R=2,rolling=False,compact=False):
         self.emb,self.norm,self.w=net
         self.B=B;self.R=R
-        self.bank=alloc(19 if rolling else 18,B if rolling else 2*B,16,128,128)
+        self.bank=alloc(18 if compact else (19 if rolling else 18),1 if compact else (B if rolling else 2*B),16,128,128)
         self.conv=alloc(18,B,3,6144)
         self.kv=alloc(6,B,2,2,L,256)
         self.steps=torch.arange(L,dtype=torch.int64,device='cuda')
@@ -90,11 +90,14 @@ class Decoder:
             if i%4!=3:
                 wi,f,log,dt,gain,wo,alog=weights
                 raw,g,ga,gb=F.linear(z,wi).float().split([6144,2048,16,16],dim=1)
-                hist=self.conv[layer].index_select(0,p)
-                y=raw*f[3]
-                for j in range(3):y.addcmul_(hist[:,2-j],f[2-j])
-                self.conv[layer,:,:2].copy_(hist[:,1:])
-                self.conv[layer,:,2].copy_(raw)
+                if getattr(runner,'cv',None) is not None:
+                    y=runner.cv.call(p,raw,f,layer,runner,parity,self.index)
+                else:
+                    hist=self.conv[layer].index_select(0,p)
+                    y=raw*f[3]
+                    for j in range(3):y.addcmul_(hist[:,2-j],f[2-j])
+                    self.conv[layer,:,:2].copy_(hist[:,1:])
+                    self.conv[layer,:,2].copy_(raw)
                 if getattr(runner,'external',False):
                     runner.call(p,parity,layer,F.silu(y),ga,gb,alog,dt,self.gdn_out,self.index)
                 else:
@@ -120,9 +123,13 @@ class Decoder:
                 q,g=qg.view(B,8,512).chunk(2,dim=-1)
                 q=rope(rms(q,qn),c,s)
                 k=rope(rms(k.view(B,2,256),kn),c,s)
-                mem=self.kv[i//4];mem.copy_(mem.index_select(0,p))
-                mem[:,0].index_copy_(2,self.index,k.unsqueeze(2))
-                mem[:,1].index_copy_(2,self.index,v.view(B,2,1,256))
+                if getattr(runner,'suffix',None) is not None:
+                    mem=self.kv[i//4]
+                    runner.suffix.apply(mem,k,v,p,self.index,i//4)
+                else:
+                    mem=self.kv[i//4];mem.copy_(mem.index_select(0,p))
+                    mem[:,0].index_copy_(2,self.index,k.unsqueeze(2))
+                    mem[:,1].index_copy_(2,self.index,v.view(B,2,1,256))
                 scores=q.view(B,2,4,256)@mem[:,0].transpose(-1,-2)
                 scores=(scores*(1/16.)).masked_fill_(mask,-torch.inf)
                 res=(scores.softmax(-1)@mem[:,1]).view(B,8,256)*g.sigmoid()
@@ -140,7 +147,8 @@ class Decoder:
         self.index.copy_(prefix.index)
         start=int(getattr(r,"external",False))
         self.bank[start:start+18,0].copy_(prefix.bank[:,0])
-        self.conv[:,0].copy_(prefix.conv[:,0])
+        if getattr(r,'cv',None) is not None:r.cv.reset(prefix.conv)
+        else:self.conv[:,0].copy_(prefix.conv[:,0])
         self.kv[:,0].copy_(prefix.kv[:,0])
         self.parent.zero_()
         s,t=torch.topk(logits[0].log_softmax(-1),self.B)

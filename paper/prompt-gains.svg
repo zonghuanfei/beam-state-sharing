@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238pt" height="147pt" viewBox="0 0 238 147">
+<text x="2" y="10" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="9.2" font-weight="700" text-anchor="start">Throughput change by prompt (%)</text>
+<text x="236" y="10" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.2" font-weight="400" text-anchor="end">32 beams</text>
+<line x1="51.43" y1="19" x2="51.43" y2="111" stroke="#C6CFD8" stroke-width="0.55" stroke-dasharray="3 2"/>
+<text x="51.43" y="121" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.3" font-weight="400" text-anchor="middle">-5</text>
+<line x1="98.58" y1="19" x2="98.58" y2="111" stroke="#586876" stroke-width="1.1" stroke-dasharray="none"/>
+<text x="98.58" y="121" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.3" font-weight="400" text-anchor="middle">0</text>
+<line x1="145.73" y1="19" x2="145.73" y2="111" stroke="#C6CFD8" stroke-width="0.55" stroke-dasharray="3 2"/>
+<text x="145.73" y="121" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.3" font-weight="400" text-anchor="middle">5</text>
+<line x1="192.88" y1="19" x2="192.88" y2="111" stroke="#C6CFD8" stroke-width="0.55" stroke-dasharray="3 2"/>
+<text x="192.88" y="121" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.3" font-weight="400" text-anchor="middle">10</text>
+<line x1="230.6" y1="19" x2="230.6" y2="111" stroke="#C6CFD8" stroke-width="0.55" stroke-dasharray="3 2"/>
+<text x="3" y="30.0" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="700" text-anchor="start">18</text>
+<text x="17" y="30.0" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="7.8" font-weight="400" text-anchor="start">EN</text>
+<line x1="51.43" y1="27.0" x2="230.6" y2="27.0" stroke="#E4E7ED" stroke-width="0.4" stroke-dasharray="none"/>
+<line x1="98.58" y1="24.3" x2="127.45539668141078" y2="24.3" stroke="#AB4928" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="127.45539668141078" cy="24.3" r="2.1" stroke="#AB4928" stroke-width="1.2" fill="white"/>
+<line x1="98.58" y1="29.700000000000003" x2="130.98496636487187" y2="29.700000000000003" stroke="#224F87" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="130.98496636487187" cy="29.700000000000003" r="2.1" stroke="#224F87" stroke-width="1.2" fill="#224F87"/>
+<text x="3" y="45.2" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="700" text-anchor="start">19</text>
+<text x="17" y="45.2" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="7.8" font-weight="400" text-anchor="start">ZH</text>
+<line x1="51.43" y1="42.2" x2="230.6" y2="42.2" stroke="#E4E7ED" stroke-width="0.4" stroke-dasharray="none"/>
+<line x1="98.58" y1="39.5" x2="111.11885871006912" y2="39.5" stroke="#AB4928" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="111.11885871006912" cy="39.5" r="2.1" stroke="#AB4928" stroke-width="1.2" fill="white"/>
+<line x1="98.58" y1="44.9" x2="131.24218086266563" y2="44.9" stroke="#224F87" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="131.24218086266563" cy="44.9" r="2.1" stroke="#224F87" stroke-width="1.2" fill="#224F87"/>
+<text x="3" y="60.4" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="700" text-anchor="start">20</text>
+<text x="17" y="60.4" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="7.8" font-weight="400" text-anchor="start">EN</text>
+<line x1="51.43" y1="57.4" x2="230.6" y2="57.4" stroke="#E4E7ED" stroke-width="0.4" stroke-dasharray="none"/>
+<line x1="98.58" y1="54.699999999999996" x2="132.43432531608192" y2="54.699999999999996" stroke="#AB4928" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="132.43432531608192" cy="54.699999999999996" r="2.1" stroke="#AB4928" stroke-width="1.2" fill="white"/>
+<line x1="98.58" y1="60.099999999999994" x2="170.3124952623411" y2="60.099999999999994" stroke="#224F87" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="170.3124952623411" cy="60.099999999999994" r="2.1" stroke="#224F87" stroke-width="1.2" fill="#224F87"/>
+<text x="3" y="75.6" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="700" text-anchor="start">21</text>
+<text x="17" y="75.6" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="7.8" font-weight="400" text-anchor="start">ZH</text>
+<line x1="51.43" y1="72.6" x2="230.6" y2="72.6" stroke="#E4E7ED" stroke-width="0.4" stroke-dasharray="none"/>
+<line x1="98.58" y1="69.89999999999999" x2="96.81241349845615" y2="69.89999999999999" stroke="#AB4928" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="96.81241349845615" cy="69.89999999999999" r="2.1" stroke="#AB4928" stroke-width="1.2" fill="white"/>
+<line x1="98.58" y1="75.3" x2="58.6324105455886" y2="75.3" stroke="#224F87" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="58.6324105455886" cy="75.3" r="2.1" stroke="#224F87" stroke-width="1.2" fill="#224F87"/>
+<text x="3" y="90.8" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="700" text-anchor="start">22</text>
+<text x="17" y="90.8" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="7.8" font-weight="400" text-anchor="start">EN</text>
+<line x1="51.43" y1="87.8" x2="230.6" y2="87.8" stroke="#E4E7ED" stroke-width="0.4" stroke-dasharray="none"/>
+<line x1="98.58" y1="85.1" x2="161.68315789796088" y2="85.1" stroke="#AB4928" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="161.68315789796088" cy="85.1" r="2.1" stroke="#AB4928" stroke-width="1.2" fill="white"/>
+<line x1="98.58" y1="90.5" x2="168.6804198228674" y2="90.5" stroke="#224F87" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="168.6804198228674" cy="90.5" r="2.1" stroke="#224F87" stroke-width="1.2" fill="#224F87"/>
+<text x="3" y="106.0" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.6" font-weight="700" text-anchor="start">23</text>
+<text x="17" y="106.0" fill="#586876" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="7.8" font-weight="400" text-anchor="start">ZH</text>
+<line x1="51.43" y1="103.0" x2="230.6" y2="103.0" stroke="#E4E7ED" stroke-width="0.4" stroke-dasharray="none"/>
+<line x1="98.58" y1="100.3" x2="107.702349770258" y2="100.3" stroke="#AB4928" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="107.702349770258" cy="100.3" r="2.1" stroke="#AB4928" stroke-width="1.2" fill="white"/>
+<line x1="98.58" y1="105.7" x2="117.17789154710815" y2="105.7" stroke="#224F87" stroke-width="1.35" stroke-dasharray="none"/>
+<circle cx="117.17789154710815" cy="105.7" r="2.1" stroke="#224F87" stroke-width="1.2" fill="#224F87"/>
+<circle cx="6" cy="137" r="2.5" stroke="#AB4928" stroke-width="1.3" fill="white"/>
+<text x="13" y="140" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.5" font-weight="400" text-anchor="start">vs. dedicated half-fold</text>
+<circle cx="123" cy="137" r="2.5" stroke="#224F87" stroke-width="1.3" fill="#224F87"/>
+<text x="130" y="140" fill="#182838" font-family="Helvetica, Arial, Microsoft YaHei, sans-serif" font-size="8.5" font-weight="400" text-anchor="start">vs. both policies off</text>
+</svg>

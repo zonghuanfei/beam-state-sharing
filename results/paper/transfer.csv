@@ -1,0 +1,7 @@
+method,ms_per_step,total_ms,steps_per_s,candidate_gain,candidate_wins
+rank0.old.2,32.160,192.96,31.09,+9.61%,6/6
+tree1.old.4,31.266,187.60,31.98,+6.56%,6/6
+tree1.copy.4,29.911,179.47,33.43,+1.94%,5/6
+tree1.indexed.4,29.722,178.33,33.65,+1.30%,3/6
+rank1.reuse.4,28.817,172.90,34.70,-1.79%,1/6
+tree1.reuse.4,29.340,176.04,34.08,---,---
