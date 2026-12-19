@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="496pt" height="138pt" viewBox="0 0 496 138">
+<text x="3" y="10" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">1   How far can the checkpoint move?</text>
+<text x="262" y="10" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="10" font-weight="700" text-anchor="start">2   Which paths should read together?</text>
+<line x1="250" y1="2" x2="250" y2="132" stroke="#C6CFD8" stroke-width="0.65" stroke-dasharray="none"/>
+<text x="33" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">1</text>
+<text x="58" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">2</text>
+<text x="83" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">3</text>
+<text x="108" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">4</text>
+<text x="133" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">5</text>
+<text x="158" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">6</text>
+<text x="183" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">7</text>
+<text x="208" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">8</text>
+<text x="7" y="33" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8" font-weight="400" text-anchor="middle">0</text>
+<line x1="8" y1="61" x2="108" y2="61" stroke="#224F87" stroke-width="2" stroke-dasharray="none"/>
+<line x1="108" y1="61" x2="158" y2="61" stroke="#AB4928" stroke-width="2" stroke-dasharray="none"/>
+<line x1="158" y1="61" x2="183" y2="46" stroke="#224F87" stroke-width="1.6" stroke-dasharray="none"/>
+<line x1="183" y1="46" x2="208" y2="46" stroke="#224F87" stroke-width="1.6" stroke-dasharray="none"/>
+<circle cx="183" cy="46" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="208" cy="46" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<text x="222" y="49" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle">A</text>
+<line x1="158" y1="61" x2="183" y2="76" stroke="#224F87" stroke-width="1.6" stroke-dasharray="none"/>
+<line x1="183" y1="76" x2="208" y2="76" stroke="#224F87" stroke-width="1.6" stroke-dasharray="none"/>
+<circle cx="183" cy="76" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="208" cy="76" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<text x="222" y="79" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle">B</text>
+<circle cx="8" cy="61" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="33" cy="61" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="58" cy="61" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="83" cy="61" r="3.05" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="108" cy="61" r="4" stroke="#224F87" stroke-width="1.4" fill="#224F87"/>
+<circle cx="133" cy="61" r="3.05" stroke="#AB4928" stroke-width="1.4" fill="white"/>
+<circle cx="158" cy="61" r="4" stroke="#AB4928" stroke-width="1.4" fill="#AB4928"/>
+<line x1="108" y1="69" x2="108" y2="86" stroke="#224F87" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="108" y="96" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="700" text-anchor="middle">Fixed</text>
+<line x1="158" y1="69" x2="158" y2="86" stroke="#AB4928" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="158" y="96" fill="#AB4928" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="700" text-anchor="middle">Deepest</text>
+<text x="117" y="118" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">One write per cohort</text>
+<text x="117" y="132" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="400" text-anchor="middle">Remaining updates per path fall from 4 to 2.</text>
+<text x="263" y="29" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8.6" font-weight="400" text-anchor="start">Score order</text>
+<circle cx="347" cy="26" r="8" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<text x="347" y="29" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="middle">A</text>
+<circle cx="381" cy="26" r="8" stroke="#645389" stroke-width="1.4" fill="white"/>
+<text x="381" y="29" fill="#645389" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="middle">B</text>
+<circle cx="415" cy="26" r="8" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<text x="415" y="29" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="middle">C</text>
+<circle cx="449" cy="26" r="8" stroke="#645389" stroke-width="1.4" fill="white"/>
+<text x="449" y="29" fill="#645389" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="middle">D</text>
+<line x1="273" y1="64" x2="298" y2="64" stroke="#182838" stroke-width="1.7" stroke-dasharray="none"/>
+<circle cx="273" cy="64" r="2.6" stroke="#182838" stroke-width="1.4" fill="#182838"/>
+<line x1="298" y1="64" x2="323" y2="47" stroke="#224F87" stroke-width="1.7" stroke-dasharray="none"/>
+<line x1="323" y1="47" x2="373" y2="47" stroke="#224F87" stroke-width="1.7" stroke-dasharray="none"/>
+<circle cx="323" cy="47" r="2.8" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="348" cy="47" r="2.8" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<circle cx="373" cy="47" r="2.8" stroke="#224F87" stroke-width="1.4" fill="white"/>
+<line x1="373" y1="47" x2="399" y2="40" stroke="#224F87" stroke-width="1.2" stroke-dasharray="none"/>
+<circle cx="399" cy="40" r="2.5" stroke="#224F87" stroke-width="1.4" fill="#224F87"/>
+<text x="409" y="43" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="start">A</text>
+<line x1="373" y1="47" x2="399" y2="54" stroke="#224F87" stroke-width="1.2" stroke-dasharray="none"/>
+<circle cx="399" cy="54" r="2.5" stroke="#224F87" stroke-width="1.4" fill="#224F87"/>
+<text x="409" y="57" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="start">C</text>
+<text x="465" y="50" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="9.6" font-weight="700" text-anchor="middle">A / C</text>
+<line x1="298" y1="64" x2="323" y2="81" stroke="#645389" stroke-width="1.7" stroke-dasharray="none"/>
+<line x1="323" y1="81" x2="373" y2="81" stroke="#645389" stroke-width="1.7" stroke-dasharray="none"/>
+<circle cx="323" cy="81" r="2.8" stroke="#645389" stroke-width="1.4" fill="white"/>
+<circle cx="348" cy="81" r="2.8" stroke="#645389" stroke-width="1.4" fill="white"/>
+<circle cx="373" cy="81" r="2.8" stroke="#645389" stroke-width="1.4" fill="white"/>
+<line x1="373" y1="81" x2="399" y2="74" stroke="#645389" stroke-width="1.2" stroke-dasharray="none"/>
+<circle cx="399" cy="74" r="2.5" stroke="#645389" stroke-width="1.4" fill="#645389"/>
+<text x="409" y="77" fill="#645389" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="start">B</text>
+<line x1="373" y1="81" x2="399" y2="88" stroke="#645389" stroke-width="1.2" stroke-dasharray="none"/>
+<circle cx="399" cy="88" r="2.5" stroke="#645389" stroke-width="1.4" fill="#645389"/>
+<text x="409" y="91" fill="#645389" font-family="Helvetica, Arial, sans-serif" font-size="8.8" font-weight="700" text-anchor="start">D</text>
+<text x="465" y="84" fill="#645389" font-family="Helvetica, Arial, sans-serif" font-size="9.6" font-weight="700" text-anchor="middle">B / D</text>
+<circle cx="298" cy="64" r="2.8" stroke="#182838" stroke-width="1.4" fill="white"/>
+<text x="378" y="118" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">Two loads in either order</text>
+<text x="378" y="132" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="400" text-anchor="middle">Common-prefix pairing saves 8 replays instead of 2.</text>
+</svg>

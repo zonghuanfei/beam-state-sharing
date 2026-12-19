@@ -1,0 +1,258 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[letterpaper,left=0.84in,right=0.84in,top=0.79in,bottom=0.84in,columnsep=0.25in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amsfonts,booktabs,graphicx,xcolor,url,microtype,mathptmx}
+\usepackage{titlesec}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks,pdfauthor={},pdftitle={Advancing Shared Checkpoints and Pairing Readers in Recurrent Beam Search}]{hyperref}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{9pt plus 2pt minus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt plus 1pt minus 1pt}{3pt}
+\setlength{\parindent}{1em}
+\setlength{\textfloatsep}{12pt plus 2pt minus 1pt}
+\setlength{\floatsep}{9pt}
+\setlength{\intextsep}{9pt}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\renewcommand{\arraystretch}{1.08}
+\newcommand{\ck}{\mathcal{C}}
+\newcommand{\ceil}[1]{\lceil #1\rceil}
+\newcommand{\floor}[1]{\lfloor #1\rfloor}
+\newcommand{\parhead}[1]{\par\smallskip\noindent\textbf{#1}\enspace}
+\newcommand{\done}{\unskip\nobreak\hfill$\square$}
+\setlength{\emergencystretch}{1.5em}
+\raggedbottom
+\begin{document}
+\twocolumn[{
+\begin{center}
+{\LARGE\bfseries Advancing Shared Checkpoints and Pairing Readers\\[2pt] in Recurrent Beam Search\par}
+\vspace{8pt}
+\includegraphics[width=0.99\textwidth]{two-decisions.pdf}
+\end{center}
+\vspace{-5pt}
+\captionof{figure}{Two independent examples. Left, both paths share updates through depth six, so one checkpoint can absorb two more updates than a fixed half-window fold. Right, the score order separates the two closest pairs. Pairing by ancestry reuses four updates per pair instead of one. The number of checkpoint loads is unchanged.}
+\vspace{11pt}
+}]
+\begin{center}\vspace{-6pt}\textbf{\large Abstract}\end{center}
+\vspace{-3pt}
+\noindent
+Beam search can repeat work even when branches share a recurrent checkpoint. Some updates remain common to every surviving branch in a group. Others are shared by only a few of its readers. We use this distinction to schedule recurrent updates in a Gated DeltaNet decoder. At a refresh, each existing group advances its checkpoint to the last update shared by all its members. At a read, the kernel pairs paths by their deepest eligible common ancestor. We derive tight bounds for the retained suffix and for two-reader replay, and give an identity that separates the savings of the two decisions. In a Qwen3.5-0.8B decoder on an RTX 4070 Laptop GPU, the two policies reduce steady-window logical loads by 42.84\% and replayed updates by 45.60\% at beam width 32. Over 24 autonomous decode steps, throughput improves by 19.05\% over direct writeback, 3.92\% over a dedicated half-fold implementation, and 2.12\% over the same kernel with both policies disabled. The tested local paths agree on every ordered beam selection and on final logits.
+
+\section{Introduction}
+When one hypothesis gives rise to several surviving continuations, each child starts with the same recurrent state. For the Gated DeltaNet (GDN) layers of Qwen3.5-0.8B, a full FP32 copy occupies 18\,MiB across the text network. A single decode step at width 32 can therefore touch hundreds of MiB in recurrent matrices alone. Many of these reads originate from the same ancestor.
+
+A checkpoint and a short log can represent a state without writing the matrix after every token \cite{deltalog,replay}. Sharing checkpoints across hypotheses removes another source of duplication \cite{onela,statecake}. Yet a fixed refresh rule can leave identical records in several suffixes. Even after those records are folded, some descendants may still share work that the rest of their group cannot reuse.
+
+Figure~1 illustrates the two opportunities. The first depends on the last ancestor common to \emph{all} members of a fixed group. The second depends on how individual readers are packed into execution groups. A ranking by beam score supplies no guarantee that consecutive readers share much history.
+
+We study the decisions under a fixed refresh cadence, one write per existing cohort, and at most two readers per execution group. This budget keeps the comparison independent of increasing the checkpoint pool or pruning additional hypotheses. We make three contributions.
+
+\parhead{Scheduling.} We advance each shared checkpoint without changing its destination or nominal window. A depth-limited pairing pass then reuses the checkpoint and common update sequence for two readers at a time.
+\parhead{Analysis.} We show that the deepest feasible fold minimizes each retained suffix and that a bottom-up matching attains all shareable operation bounds simultaneously. A replay identity quantifies the overlap between the two optimizations and predicts an invariant gap between pairing rules.
+\parhead{Evaluation.} We distinguish complete decode time, implementation-matched ablations and fixed-trajectory kernel integrations. A separate 512-token PG-19 experiment tests how much of the observed gain transfers to longer prompts.
+
+\section{Background and related work}
+\subsection{Recurrent state under branching}
+For a single GDN value head \cite{gdn}, let $S$ be the previous state. We absorb the query scale into $q$. With normalized key $k$, value $v$, decay $\alpha$, and update gate $\beta$, the transition is
+\begin{align*}
+M&=\alpha S, & r&=\beta(v-Mk),\\
+S'&=M+rk^\top, & y&=S'q .
+\end{align*}
+A record stores $(\alpha,k,r)$ from the original update. Applying records in order reconstructs a matrix from its checkpoint. Branches may share a record only if they descend from the same recorded transition. Equal token strings alone do not establish equality of the incoming state.
+
+\subsection{State representations and beam execution}
+PagedAttention \cite{paged} and trie-based beam decoding \cite{trie} use prefix sharing to reduce duplication of attention caches. For a recurrent matrix, the next update can change every row. DeltaLog \cite{deltalog} and ReplaySSM \cite{replay} amortize writes by deferring materialization. OneLA \cite{onela} uses a shared prompt state, transition records and an ancestry index for wide beams with short divergent suffixes in generative recommendation.
+
+StateCake \cite{statecake} organizes branched state into versions. Its dense shared-folding rule folds the oldest half of a full log while retaining the second half. We adopt that split to define the cohorts and move their physical write positions independently. Our local half-fold baseline uses forward replay. It omits the runtime's backward query propagation, version allocator and layout planner.
+
+The combinatorial idea of grouping strings bottom-up by longest common prefix predates this work \cite{bundling}. Here the previous checkpoint sets a compatibility constraint and each write imposes a cutoff on shared execution. We analyze how that restricted matching interacts with a movable checkpoint.
+
+\section{Scheduling with a fixed write budget}
+\subsection{The last safe checkpoint}
+Let the nominal log length be $2K$ at a refresh. A nominal window advances by $K$ records at each refresh even if a physical checkpoint has moved farther. For reader $i$, write $a_j(i)$ for its record identity at depth $j$, including the generation and writer slot. Define
+\begin{align}
+G_j(i)&=\{u:a_j(u)=a_j(i)\},\nonumber\\
+d_i&=\max\{j\in[K,2K]:G_j(i)=G_K(i)\}. \label{eq:depth}
+\end{align}
+We preserve cohort $G_K(i)$ and assign one checkpoint to each distinct cohort. One designated reader writes the matrix after update $d_i$. The nominal history retains its indexing and the next reader skips the $d_i-K$ records already in the matrix.
+
+\parhead{Proposition 1.} Among folds that preserve the cohorts, store one matrix per cohort and use common records only, Eq.~\eqref{eq:depth} minimizes the remaining replay length on each path.
+
+\parhead{Proof.} Each transition has one parent. Hence $G_j(i)$ can only shrink as $j$ increases, and the feasible depths coincide for all readers in a cohort. Up to $d_i$ all readers agree on the updates. Any deeper cut beyond their common prefix would need one matrix to represent distinct updates that may yield different states. A common-record policy cannot guarantee this for arbitrary values. Every feasible cut thus leaves at least $2K-d_i$ records, and the proposed cut attains that length. Since the extra advance is at most $K$, the next nominal cut never falls behind the current physical checkpoint. \done
+
+\subsection{Pairing subject to a write cutoff}
+Readers with different old checkpoints execute separately. Within each checkpoint, consider the trie of eligible updates. On a regular step, eligibility ends at the current history length. On a refresh step, it ends at depth $K$, so all readers can perform their own remaining replay and any designated write. We omit records already in the old checkpoint.
+
+Starting at the deepest eligible depth, pair unmatched readers with identical ancestor IDs. At most one unmatched reader passes from each subtree to its parent. Continue through the checkpoint root. Each pair loads the matrix once, replays its shared prefix once and handles its two remaining suffixes independently.
+
+\parhead{Proposition 2.} For a shareable operation $e$ (a root load or an eligible update), let $n_e$ count the readers that require it. For nonnegative costs $w_e$, the least total work on the shareable part is
+\begin{equation}
+C^*=\sum_e w_e\ceil{n_e/2}.\label{eq:cost}
+\end{equation}
+
+\parhead{Proof.} One execution serves at most two readers. Thus $\ceil{n_e/2}$ is a lower bound for each operation. Bottom-up pairing leaves at most one reader unmatched in each subtree, including readers that end at that node. Exactly $\floor{n_e/2}$ pairs form within it. A single remaining reader still executes the operation once, even if paired at a shallower depth. The bound holds with equality at every edge and root, and summing with nonnegative weights preserves it. \done
+
+\subsection{Separating the effects of the two decisions}
+The two rules can remove the same work. Consider a step after a refresh. Let $g$ index the surviving old checkpoint groups, $n_g$ their current reader counts, and $z_g$ the extra number of updates folded into that checkpoint. These $z_g$ updates form a common prefix within the sharing cutoff. A matching $P$ is saturated if it leaves at most one unmatched reader per root. Let $R(P,z)$ count replayed updates, including private suffixes, when each pair shares its entire eligible common prefix.
+
+\parhead{Proposition 3.} For any saturated matching $P$,
+\begin{equation}
+R(P,0)-R(P,z)=\sum_g z_g\ceil{n_g/2}.\label{eq:gap}
+\end{equation}
+Consequently, the difference in replay counts between any two such matchings is invariant to checkpoint advancement.
+
+\parhead{Proof.} In group $g$, each pair and each singleton executes the leading $z_g$ records exactly once under the fixed fold. There are $\ceil{n_g/2}$ such units. Advancement removes exactly these records from each unit. The remaining pairwise suffixes and the eligible partners are unchanged. Summing gives Eq.~\eqref{eq:gap}. Its right side is constant over saturated matchings, so a replay-minimizing matching remains optimal after the advance. \done
+
+Independent readers save $\sum_g n_g z_g$ updates. Adding that saving to the full benefit of pairing would double count $\sum_g z_g\floor{n_g/2}$ updates. This identity concerns replay work. Kernel time also depends on the schedule of the private suffixes and on device utilization.
+
+\subsection{Implementation}
+The planner assigns one warp lane to each beam reader. Warp match operations return masks for equal ancestor IDs. Comparing each mask to the one at depth $K$ determines the cut. Ballots record unmatched lanes during the descending pairing pass. The checkpoint writer is the lowest-index reader in each cohort. The planner stores the partner, join depth and offset in unused bits of the existing descriptor.
+
+One plan serves all 18 recurrent layers. The update kernel reads a tile of the old matrix, holds the shared prefix in registers and processes the two branches in turn. A rotating pool reserves one additional layer for writes. A log stores eight nominal records and one append slot per branch at $K=4$. For fixed $K$ the planner performs a bounded number of warp operations independent of the generated length. The current implementation handles at most 32 readers per request.
+
+\section{Evaluation}
+We ask three questions. How much faster is a complete fixed-length decode? How much is attributable to the scheduling decisions when storage and implementation are controlled? How does the decoder compare with external recurrent kernels on identical branching work?
+
+\subsection{Experimental setup}
+We run the text stack of Qwen3.5-0.8B \cite{qwen} on one GeForce RTX 4070 Laptop GPU using PyTorch 2.9.1 (CUDA 12.8 build) and Triton 3.5.1 under Ubuntu on WSL. All 24 blocks execute, including six full-attention layers. Projections use BF16. Recurrent matrices and log entries use FP32. Convolution history and attention caches follow the same gather path across methods.
+
+\parhead{Inputs.} The width sweep uses 32 tokens from each of three WikiText-2 test excerpts \cite{wiki} and three CMRC2018 validation passages \cite{cmrc}. These six inputs were used during development. The transfer set uses the first 512 tokens of each of the first six lexicographically ordered PG-19 test files \cite{pg}. The latter experiment follows the model, dataset, prefix length and 16-branch setting of StateCake's dense evaluation. The decoder, GPU, reference implementation and selected passages are local to this study.
+
+\parhead{Measurement.} We run one request at a time. Prefill produces the first beam expansion. We then advance all hypotheses for 24 steps with no early termination or length penalty. Each step includes projections, recurrent updates, attention, the feed-forward network, vocabulary scoring and beam selection. A synchronized host timer brackets CUDA graph replays. Loading, prefill, initial expansion, capture and verification are excluded. Each method makes its own selections throughout the continuous timing run.
+
+Four interleaved repetitions per input use randomized orders with adjacent reversals. We average the six per-input median durations. If the resulting duration is $T$ seconds, the rate is $24/T$ beam steps per second. Throughput gain is $100(T_{\rm ref}/T-1)$ percent. A step extends the output depth by one. Multiplying this rate by beam width would count alternative candidates as additional output tokens.
+
+\begin{table*}[t]
+\centering
+\caption{Autonomous full-model decoding for 24 steps. Time is cumulative wall time in ms. Rate is in beam steps/s. The reference updates the whole recurrent matrix directly. The normalized time column gives the fraction of reference time used by the joint policy. Wins count prompts on which the joint policy is faster.}
+\label{tab:main}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr rr rr rrr@{}}
+\toprule
+& & &\multicolumn{2}{c}{Direct writeback}&\multicolumn{2}{c}{Joint policy}&\multicolumn{3}{c}{Relative to direct}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-10}
+Input & Prefix & Width & Time $\downarrow$ & Rate $\uparrow$ & Time $\downarrow$ & Rate $\uparrow$ & Time ratio $\downarrow$ & Rate gain $\uparrow$ & Wins\\
+\midrule
+WikiText / CMRC &32& 8&261.22&91.88&246.33&97.43&0.943&$+6.05\%$&6/6\\
+WikiText / CMRC &32&16&306.81&78.22&281.01&85.41&0.916&$+9.18\%$&6/6\\
+WikiText / CMRC &32&32&396.24&60.57&332.82&72.11&0.840&$\mathbf{+19.05\%}$&6/6\\
+\midrule
+PG-19 &512&16&424.99&56.47&396.89&60.47&0.934&$+7.08\%$&6/6\\
+\bottomrule
+\end{tabular*}
+\end{table*}
+
+\subsection{Complete decode time}
+Table~\ref{tab:main} compares against a direct CUDA path that reads each parent and writes an updated matrix into rotating storage. It requires no separate full-state copy for duplicate children. The joint method is faster on all six inputs at each width. At width 32 the decoder saves 63.42\,ms over 24 steps. A 16.01\% time reduction corresponds to a 19.05\% rate increase. These figures include the benefit of deferring writes.
+
+\begin{table}[t]
+\centering
+\caption{Stronger controls under autonomous selection. H is the dedicated half-fold kernel. F is the joint kernel with fixed folding and independent reads. The last two columns give throughput gains over H and F. Times span 24 steps in ms.}
+\label{tab:strong}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Width & H & F & Joint & vs.\ H & vs.\ F\\
+\midrule
+8 &252.25&252.65&246.33&$+2.41\%$&$+2.57\%$\\
+16 &281.40&284.75&281.01&$+0.14\%$&$+1.33\%$\\
+32 &345.89&339.87&332.82&$+3.92\%$&$+2.12\%$\\
+16 (PG) &398.67&399.15&396.89&$+0.45\%$&$+0.57\%$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\parhead{Increment beyond deferred writes.} Both controls in Table~\ref{tab:strong} use the same log size, cohort boundaries and checkpoint count as the joint method. The dedicated half-fold kernel has a separate implementation. At width 32, the joint method wins on four of six prompts against this kernel and five of six against the implementation-matched control. A duplicate timing of the dedicated kernel yields a 3.14\% joint advantage at this width.
+
+At width 16 the joint method and dedicated half-fold are close on both input sets. On PG-19 the joint method beats the dedicated control on two of six prompts. The mean rate difference changes from $+0.45\%$ to $-0.94\%$ against a duplicate timing of that control. The 7.08\% improvement over direct writeback transfers to this longer-prefix setting, while the incremental advantage over a dedicated log implementation remains unresolved.
+
+\parhead{Storage.} At width 32 the local log variants each allocate 690.27\,MiB for recurrent matrices, histories and metadata, compared with 608.00\,MiB for the direct path. On the first PG-19 prompt we also run a separate single-method memory probe. After warm-up, peak PyTorch allocation above the loaded model is 619.88\,MiB for direct writeback and 661.88\,MiB for each log path. This includes the resident prefill context and captured decode buffers. The two scheduling decisions add no storage within that log budget. The log itself costs 42\,MiB in this probe.
+
+\subsection{Where does the improvement come from?}
+We vary the read rule and checkpoint policy in the same update kernel. Each variant selects its own beams. The second timing suite isolates steps 9--24, starting with the first refresh. Each window contains four refreshes. All six variants allocate the same state payload at a given width.
+
+\begin{table}[t]
+\centering
+\caption{Matched ablation. Times are full-model ms per step over steps 9--24. Counts are per layer across the six width-32 traces. Every row writes 264 checkpoints. A denotes an advanced cut.}
+\label{tab:ablation}
+\small\setlength{\tabcolsep}{2.3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+Read & Cut & $B{=}8$ & $16$ & $32$ & Loads & Replays\\
+\midrule
+Solo & Half &9.479&12.142&15.039&3,072&19,968\\
+Solo & A &9.414&12.128&14.838&3,072&14,619\\
+Rank & Half &9.632&12.026&14.652&1,756&16,098\\
+Rank & A &9.480&11.792&14.766&1,756&12,817\\
+Trie & Half &9.579&12.138&14.659&1,756&14,144\\
+Trie & A &9.425&11.742&14.395&1,756&10,863\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:ablation} distinguishes reuse from partner selection. Rank pairs adjacent surviving candidates within each old checkpoint. Trie applies Proposition~2. Both perform 1,756 logical reads at width 32. With advancement, the trie rule saves another 1,954 replays relative to rank pairing, a 15.25\% reduction, and raises throughput by 2.58\%. With trie pairing fixed, advancing the cut improves throughput by 1.84\%. Relative to solo reads and a fixed cut, the joint gain reaches 4.48\% in this window.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.98\columnwidth]{pairing-gap.pdf}
+\caption{The replay gap is unchanged by advancement. Each line connects the two saturated matching policies in Table~\ref{tab:ablation}. Elapsed time need not preserve the same gap.}
+\label{fig:gap}
+\end{figure}
+
+\parhead{A numerical check of Eq.~\eqref{eq:gap}.} With solo reads, advancement saves 5,349 updates. With either saturated matching it saves 3,281. The overlap is therefore 2,068. Equivalently, the 1,954-update advantage of trie pairing holds under either cut (Figure~\ref{fig:gap}). The same identity holds at each of 576 recorded steps across the four settings and at 8,400 random small-tree steps.
+
+\parhead{Timing depends on the cut.} With a fixed cut, replacing rank pairing by trie pairing changes throughput by $-0.05\%$ at width 32 despite reducing work. The duplicate rank timing differs by 1.29\%. At width 16 the advanced-cut advantage over rank pairing is 0.43\%, with three wins out of six. At width 8, solo reads with advancement are marginally faster than the joint policy in this window. Kernel scheduling, cache hits and the length of serialized private suffixes can affect how much logical reuse reaches the critical path. We do not infer physical DRAM traffic from the logical counts.
+
+\subsection{Fixed-trajectory kernel integrations}
+We integrate two upstream vLLM Triton decode kernels \cite{vllm}, packed GDN and ReplaySSM, in the same decoder. A common GPU adapter lets one child retain its parent's slot and copies the state to free slots for additional children. ReplaySSM uses an eight-entry FP32 buffer. A duplicate copies this buffer when its history is nonempty. The external kernels include normalization and gating internally. The corresponding local operations execute inside the timed graph.
+
+Different floating-point paths can change the next beam. At every step we therefore restore the direct path's incoming tokens, parent indices and cumulative scores for all methods. The methods maintain their own states, run the network and select candidates. Table~\ref{tab:external} measures the resulting controlled integrations. It includes the cost of the adapter and measures no server scheduler or request queue.
+
+\begin{table}[t]
+\centering
+\caption{Fixed-trajectory full-model time, ms per step over steps 9--24. Full and Replay use the upstream packed GDN and ReplaySSM kernels. Gain is relative to Replay.}
+\label{tab:external}
+\small\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+Width& Full & Replay & Half & Joint & Gain\\
+\midrule
+8&10.649&10.611&10.504&10.326&$+2.76\%$\\
+16&13.519&12.654&12.003&11.885&$+6.48\%$\\
+32&18.903&17.292&15.091&14.830&$+16.60\%$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+At width 32, the rate improves by 27.46\% over packed GDN and 16.60\% over ReplaySSM. Those comparisons include different state layouts and branch-copy policies. Before the first refresh, the checkpoint policy cannot yet help. At steps 1--4, the gain over the dedicated half-fold path is $-0.19\%$, $-1.89\%$ and $+1.01\%$ for widths 8, 16 and 32, respectively.
+
+\subsection{Correctness and scope}
+The local autonomous paths agree on all 10,368 ordered candidate positions across the width sweep and PG-19, and their final full-vocabulary logits are exactly equal. In the fixed-trajectory width-32 integration test each external kernel matches 4,562 of 4,608 selected parent--token pairs. Mean absolute final logit errors are 0.01645 and 0.01631 for packed GDN and ReplaySSM. These comparisons measure implementation agreement. We do not draw conclusions about task quality from the external tests.
+
+We additionally compare reconstructed states against the direct recurrence after each step on random and structured forks at widths 4--32 and intervals two and four. A small-tree enumeration checks matching cardinality and saved replay over 16,800 policy-step instances. Seven Lean lemmas cover the mask criterion, depth scan and local counting bounds under the tree assumptions. The GPU code and Eq.~\eqref{eq:gap} are outside that formalization.
+
+The experiments cover one model, one GPU and fixed-length decoding. OneLA evaluates much wider beams and shorter outputs \cite{onela}. Our measurements concern repeated refreshes at moderate widths. They do not establish a head-to-head comparison with OneLA or the full StateCake system.
+
+\section{Conclusion}
+A cohort can advance its checkpoint without allocating another matrix. Pairing its readers by ancestry then minimizes shareable logical work under a two-reader limit. The replay identity explains why the two savings overlap and why a predictable difference in operation counts can coexist with a small timing difference. At width 32 the matched policy change raises the complete decode rate by 2.12\%, while the full log-based path gains 19.05\% over direct writeback. The independent PG-19 run confirms the value of deferring writes at width 16 and leaves the choice between log policies open.
+
+\begingroup\small
+\begin{thebibliography}{12}
+\setlength{\itemsep}{2pt}
+\bibitem{gdn} S. Yang, J. Kautz, and A. Hatamizadeh. Gated Delta Networks: Improving Mamba2 with Delta Rule. \href{https://arxiv.org/abs/2412.06464}{arXiv:2412.06464}, 2024.
+\bibitem{deltalog} J. Lin, J. Sun, and G. Sun. DeltaLog: Deferred Materialization of Recurrent States for Linear Attention Decoding. \href{https://arxiv.org/abs/2608.15533}{arXiv:2608.15533}, 2026.
+\bibitem{replay} Z.-W. Liou et al. ReplaySSM: Cache SSM Inputs, Not State. \href{https://arxiv.org/abs/2610.13778}{arXiv:2610.13778}, 2026.
+\bibitem{paged} W. Kwon et al. \href{https://arxiv.org/abs/2309.06180}{Efficient Memory Management for Large Language Model Serving with PagedAttention}. SOSP, 2023.
+\bibitem{onela} X. Yang et al. OneLA: Scaling Linear-Attention Decoding to Large Beams in Generative Recommendation. \href{https://arxiv.org/abs/2609.12399}{arXiv:2609.12399}, 2026.
+\bibitem{statecake} F. Wu, Z. Bian, and Y. Zhuo. StateCake: Compiling Versioned Recurrent State for Branched LLM Inference. \href{https://arxiv.org/abs/2612.14411}{arXiv:2612.14411}, 2026.
+\bibitem{bundling} B. Kostka. \href{https://zibada.guru/gcj/ks2020a/problems/}{Bundling}. Google Kick Start, Round A, 2020.
+\bibitem{qwen} Qwen Team. \href{https://huggingface.co/Qwen/Qwen3.5-0.8B}{Qwen3.5-0.8B}. Model card and weights, 2026.
+\bibitem{wiki} S. Merity, C. Xiong, J. Bradbury, and R. Socher. \href{https://arxiv.org/abs/1609.07843}{Pointer Sentinel Mixture Models}. ICLR, 2017.
+\bibitem{cmrc} Y. Cui et al. \href{https://aclanthology.org/D19-1600/}{A Span-Extraction Dataset for Chinese Machine Reading Comprehension}. EMNLP-IJCNLP, 2019.
+\bibitem{vllm} vLLM Project. \href{https://github.com/vllm-project/vllm/tree/main/vllm/third_party/flash_linear_attention/ops}{Packed GDN and ReplaySSM decode kernels}. Git objects \texttt{6c9c2347c0cd} and \texttt{f866072042e7}.
+\bibitem{trie} B. J. Chan, M.-X. Huang, J.-H. Cheng, C.-T. Chen, and H.-H. Huang. \href{https://aclanthology.org/2025.emnlp-main.748/}{Efficient Beam Search for Large Language Models Using Trie-Based Decoding}. EMNLP, 2025.
+\bibitem{pg} J. W. Rae et al. \href{https://arxiv.org/abs/1911.05507}{Compressive Transformers for Long-Range Sequence Modelling}. ICLR, 2020. \href{https://github.com/google-deepmind/pg19}{PG-19 test split}.
+\end{thebibliography}
+\endgroup
+\end{document}

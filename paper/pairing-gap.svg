@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238pt" height="139pt" viewBox="0 0 238 139">
+<text x="1" y="10" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="9.2" font-weight="700" text-anchor="start">History updates per layer</text>
+<text x="237" y="10" fill="#586876" font-family="Helvetica, Arial, sans-serif" font-size="8.4" font-weight="400" text-anchor="end">32 beams</text>
+<line x1="60" y1="43" x2="225" y2="43" stroke="#C6CFD8" stroke-width="0.6" stroke-dasharray="none"/>
+<line x1="60" y1="88" x2="225" y2="88" stroke="#C6CFD8" stroke-width="0.6" stroke-dasharray="none"/>
+<text x="1" y="46" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="700" text-anchor="start">Half</text>
+<line x1="157.68" y1="43" x2="203.73857142857142" y2="43" stroke="#182838" stroke-width="1.8" stroke-dasharray="none"/>
+<circle cx="203.73857142857142" cy="43" r="3.4" stroke="#AB4928" stroke-width="1.4" fill="white"/>
+<text x="203.73857142857142" y="33" fill="#AB4928" font-family="Helvetica, Arial, sans-serif" font-size="8.4" font-weight="700" text-anchor="middle">16,098</text>
+<circle cx="157.68" cy="43" r="3.4" stroke="#224F87" stroke-width="1.4" fill="#224F87"/>
+<text x="157.68" y="33" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="8.4" font-weight="700" text-anchor="middle">14,144</text>
+<text x="180.70928571428573" y="57" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="8.5" font-weight="400" text-anchor="middle">1,954</text>
+<text x="1" y="91" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="700" text-anchor="start">Advanced</text>
+<line x1="80.34214285714286" y1="88" x2="126.40071428571429" y2="88" stroke="#182838" stroke-width="1.8" stroke-dasharray="none"/>
+<circle cx="126.40071428571429" cy="88" r="3.4" stroke="#AB4928" stroke-width="1.4" fill="white"/>
+<text x="126.40071428571429" y="78" fill="#AB4928" font-family="Helvetica, Arial, sans-serif" font-size="8.4" font-weight="700" text-anchor="middle">12,817</text>
+<circle cx="80.34214285714286" cy="88" r="3.4" stroke="#224F87" stroke-width="1.4" fill="#224F87"/>
+<text x="80.34214285714286" y="78" fill="#224F87" font-family="Helvetica, Arial, sans-serif" font-size="8.4" font-weight="700" text-anchor="middle">10,863</text>
+<text x="103.37142857142857" y="102" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="8.5" font-weight="400" text-anchor="middle">1,954</text>
+<line x1="1" y1="114" x2="237" y2="114" stroke="#C6CFD8" stroke-width="0.6" stroke-dasharray="none"/>
+<circle cx="8" cy="128" r="3.4" stroke="#AB4928" stroke-width="1.4" fill="white"/>
+<text x="17" y="131" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="400" text-anchor="start">Adjacent</text>
+<circle cx="100" cy="128" r="3.4" stroke="#224F87" stroke-width="1.4" fill="#224F87"/>
+<text x="109" y="131" fill="#182838" font-family="Helvetica, Arial, sans-serif" font-size="8.7" font-weight="400" text-anchor="start">Longest shared prefix</text>
+</svg>

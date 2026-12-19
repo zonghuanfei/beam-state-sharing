@@ -1,0 +1,34 @@
+[
+  {
+    "method": "ring",
+    "peak_bytes": 2159991808,
+    "model_bytes": 1510002688,
+    "above_bytes": 649989120,
+    "logit_sha256": "3c4fd79bba3e76dc601a8fe6cd0cef171b764d621c798d2d5fc0cabc0881919c",
+    "pre_decode_bytes": 1575016960
+  },
+  {
+    "method": "f44",
+    "peak_bytes": 2204032000,
+    "model_bytes": 1510002688,
+    "above_bytes": 694029312,
+    "logit_sha256": "3c4fd79bba3e76dc601a8fe6cd0cef171b764d621c798d2d5fc0cabc0881919c",
+    "pre_decode_bytes": 1575016960
+  },
+  {
+    "method": "p40",
+    "peak_bytes": 2204032000,
+    "model_bytes": 1510002688,
+    "above_bytes": 694029312,
+    "logit_sha256": "3c4fd79bba3e76dc601a8fe6cd0cef171b764d621c798d2d5fc0cabc0881919c",
+    "pre_decode_bytes": 1575016960
+  },
+  {
+    "method": "p43",
+    "peak_bytes": 2204032000,
+    "model_bytes": 1510002688,
+    "above_bytes": 694029312,
+    "logit_sha256": "3c4fd79bba3e76dc601a8fe6cd0cef171b764d621c798d2d5fc0cabc0881919c",
+    "pre_decode_bytes": 1575016960
+  }
+]
