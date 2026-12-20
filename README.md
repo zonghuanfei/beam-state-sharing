@@ -1,12 +1,12 @@
 # Shared Checkpoints and Hierarchical Replay for Recurrent Beam Search
 
-[Paper (PDF)](paper/paper.pdf) · [LaTeX](paper/paper.tex) · [Proofs](THEORY.md) · [Experiment protocol](PROTOCOL.md) · [Table data](results/paper/) · [Reproduction](#reproduce-the-results)
+[English paper (PDF)](paper/paper.pdf) · [中文稿（PDF）](paper/beam-state-sharing.zh.pdf) · [LaTeX](paper/paper.tex) · [Proofs](THEORY.md) · [Experiment protocol](PROTOCOL.md) · [Table data](results/paper/) · [Reproduction](#reproduce-the-results)
 
 Two beams may diverge at the next token yet have exactly the same history up to that point. A recurrent decoder can exploit this twice. At a refresh, each cohort writes a single checkpoint after its last common update. Between refreshes, readers that still share updates replay them together. Both decisions use ancestry, preserving the beam selection rule.
 
 ![Two decisions on a branching history](paper/two-decisions.svg)
 
-The paper derives the latest feasible checkpoint for fixed cohorts, an exact count for paired replay, the overlap between these savings, and a tight execution count for balanced groups of two, four or more readers. The code includes a GPU implementation and the measured branch traces. The released paper is in English.
+The paper derives the latest feasible checkpoint for fixed cohorts, an exact count for paired replay, the overlap between these savings, and a tight execution count for balanced groups of two, four or more readers. The code includes a GPU implementation and the measured branch traces. The Chinese PDF accompanies the English paper from v0.3.0.
 
 ## Full decoder at beam width 32
 
